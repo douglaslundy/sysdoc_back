@@ -343,6 +343,13 @@ Route::group(['middleware' => ['auth:sanctum', 'secretaria.active', 'route.pages
 
     Route::middleware('admin')->group(function () {
         Route::put('/admin/painel-publico', [PainelPublicoController::class, 'update']);
+        // Programação de mídia do Painel PSF (vídeos/imagens entre chamadas), por lado
+        Route::get('/admin/painel-publico/lados', [\App\Http\Controllers\PainelPublicoMidiaController::class, 'lados']);
+        Route::put('/admin/painel-publico/lados/{lado}', [\App\Http\Controllers\PainelPublicoMidiaController::class, 'atualizarLado'])->whereIn('lado', ['esquerda', 'direita']);
+        Route::post('/admin/painel-publico/midias', [\App\Http\Controllers\PainelPublicoMidiaController::class, 'store']);
+        Route::put('/admin/painel-publico/midias/ordem', [\App\Http\Controllers\PainelPublicoMidiaController::class, 'ordenar']);
+        Route::patch('/admin/painel-publico/midias/{midia}', [\App\Http\Controllers\PainelPublicoMidiaController::class, 'update']);
+        Route::delete('/admin/painel-publico/midias/{midia}', [\App\Http\Controllers\PainelPublicoMidiaController::class, 'destroy']);
         Route::get('/admin/ouvidoria/config', [\App\Http\Controllers\OuvidoriaConfigController::class, 'show']);
         Route::put('/admin/ouvidoria/config', [\App\Http\Controllers\OuvidoriaConfigController::class, 'update']);
         Route::post('/admin/ouvidoria/config/logo', [\App\Http\Controllers\OuvidoriaConfigController::class, 'enviarLogo']);
