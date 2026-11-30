@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use App\Services\SystemAlertService;
 
 class ProtocolAlert extends Model
 {
@@ -37,4 +39,16 @@ class ProtocolAlert extends Model
         'prevenir_duplicidade' => 'boolean',
         'sistema' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        // Envio consulta um cache "módulo tem alerta ativo?": qualquer mudança no alerta limpa o módulo antigo e o novo.
+        $limpar = function (ProtocolAlert $alerta): void {
+            foreach (array_unique(array_filter([$alerta->modulo, $alerta->getOriginal('modulo')])) as $modulo) {
+                Cache::forget(SystemAlertService::chaveCache((string) $modulo));
+            }
+        };
+        static::saved($limpar);
+        static::deleted($limpar);
+    }
 }

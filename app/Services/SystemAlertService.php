@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Secretarias\SecretariaMembership;
 use App\Support\AfterResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class SystemAlertService
 {
@@ -30,7 +31,24 @@ class SystemAlertService
             }
         }
 
+        // Sem alerta ativo no módulo: nem agenda o envio (ações frequentes, como abrir a ficha, não tocam o banco).
+        if (! self::moduloTemAlertaAtivo($module)) {
+            return;
+        }
+
         AfterResponse::run(fn () => $this->deliver($module, $trigger, $context));
+    }
+
+    /** Cache por módulo; o model limpa ao salvar/apagar e o prazo cobre gravações diretas no banco (migrations). */
+    public static function moduloTemAlertaAtivo(string $module): bool
+    {
+        return (bool) Cache::remember(self::chaveCache($module), now()->addMinutes(10), fn () => ProtocolAlert::query()
+            ->where('ativo', true)->where('modulo', $module)->exists());
+    }
+
+    public static function chaveCache(string $module): string
+    {
+        return "alertas_ativos:{$module}";
     }
 
     private function deliver(string $module, string $trigger, array $context): void

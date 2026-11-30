@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -42,6 +43,10 @@ return new class extends Migration
                 'created_at' => $agora,
                 'updated_at' => $agora,
             ]);
+        }
+        // Insert direto não passa pelo model: limpa o cache "módulo tem alerta ativo?".
+        foreach (['acesso', 'cidadao'] as $modulo) {
+            Cache::forget("alertas_ativos:{$modulo}");
         }
     }
 
