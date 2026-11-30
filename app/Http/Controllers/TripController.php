@@ -17,17 +17,19 @@ use Illuminate\Support\Facades\DB;
 class TripController extends Controller
 {
     /**
-     * Botão "Avisar motoristas": cada motorista com viagem HOJE (na secretaria de quem clicou) recebe
+     * Botão "Avisar motoristas": cada motorista com viagem AMANHÃ (na secretaria de quem clicou) recebe
      * uma mensagem de WhatsApp com todas as suas viagens do dia: hora, rota, veículo e pessoas.
+     * Amanhã porque a lista do dia seguinte é fechada à tarde e o aviso sai logo depois.
      */
     public function avisarMotoristas(WhatsappEvolutionService $whatsapp): JsonResponse
     {
+        $amanha = now()->addDay();
         $viagens = Trip::with(['driver', 'vehicle', 'route'])
             ->withCount([
                 'clients as passageiros_count' => fn ($q) => $q->whereNull('trip_clients.companion_of'),
                 'clients as acompanhantes_count' => fn ($q) => $q->whereNotNull('trip_clients.companion_of'),
             ])
-            ->whereDate('departure_date', now()->toDateString())
+            ->whereDate('departure_date', $amanha->toDateString())
             ->whereNotNull('driver_id')
             ->orderBy('departure_time')
             ->get();
@@ -44,7 +46,7 @@ class TripController extends Controller
                 continue;
             }
 
-            $linhas = ["SysDoc - Suas viagens de hoje (".now()->format('d/m/Y')."), {$motorista->name}:"];
+            $linhas = ["SysDoc - Suas viagens de amanhã (".$amanha->format('d/m/Y')."), {$motorista->name}:"];
             foreach ($doMotorista as $v) {
                 $rota = $v->route ? "{$v->route->origin}/{$v->route->origin_state} -> {$v->route->destination}/{$v->route->destination_state}" : 'Rota não informada';
                 $pessoas = $v->passageiros_count + $v->acompanhantes_count;
@@ -59,7 +61,7 @@ class TripController extends Controller
             $avisados += ($resultado['ok'] ?? false) ? 1 : 0;
         }
 
-        return response()->json(['avisados' => $avisados, 'viagens' => $viagens->count(), 'sem_telefone' => $semTelefone]);
+        return response()->json(['avisados' => $avisados, 'viagens' => $viagens->count(), 'sem_telefone' => $semTelefone, 'data' => $amanha->toDateString()]);
     }
 
     /**
