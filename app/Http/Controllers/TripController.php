@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\AlertaCidadao;
+use App\Http\Requests\AvisarMotoristasRequest;
 use App\Http\Requests\ReplicateTripRequest;
 use App\Http\Requests\TripClientRequest;
 use App\Http\Requests\TripRequest;
@@ -21,7 +22,7 @@ class TripController extends Controller
      * uma mensagem de WhatsApp com todas as suas viagens do dia: hora, rota, veículo e pessoas.
      * Amanhã porque a lista do dia seguinte é fechada à tarde e o aviso sai logo depois.
      */
-    public function avisarMotoristas(WhatsappEvolutionService $whatsapp): JsonResponse
+    public function avisarMotoristas(AvisarMotoristasRequest $request, WhatsappEvolutionService $whatsapp): JsonResponse
     {
         $amanha = now()->addDay();
         $viagens = Trip::with(['driver', 'vehicle', 'route'])
@@ -46,7 +47,7 @@ class TripController extends Controller
                 continue;
             }
 
-            $linhas = ["SysDoc - Suas viagens de amanhã (".$amanha->format('d/m/Y')."), {$motorista->name}:"];
+            $linhas = ["SysDoc - Suas viagens de amanhã, *".$amanha->format('d/m/Y')."* (data da viagem), {$motorista->name}:"];
             foreach ($doMotorista as $v) {
                 $rota = $v->route ? "{$v->route->origin}/{$v->route->origin_state} -> {$v->route->destination}/{$v->route->destination_state}" : 'Rota não informada';
                 $pessoas = $v->passageiros_count + $v->acompanhantes_count;
