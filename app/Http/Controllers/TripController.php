@@ -9,11 +9,59 @@ use App\Http\Requests\TripRequest;
 use App\Models\Trip;
 use App\Models\TripClient;
 use App\Models\User;
+use App\Services\WhatsappEvolutionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class TripController extends Controller
 {
+    /**
+     * Botão "Avisar motoristas": cada motorista com viagem HOJE (na secretaria de quem clicou) recebe
+     * uma mensagem de WhatsApp com todas as suas viagens do dia: hora, rota, veículo e pessoas.
+     */
+    public function avisarMotoristas(WhatsappEvolutionService $whatsapp): JsonResponse
+    {
+        $viagens = Trip::with(['driver', 'vehicle', 'route'])
+            ->withCount([
+                'clients as passageiros_count' => fn ($q) => $q->whereNull('trip_clients.companion_of'),
+                'clients as acompanhantes_count' => fn ($q) => $q->whereNotNull('trip_clients.companion_of'),
+            ])
+            ->whereDate('departure_date', now()->toDateString())
+            ->whereNotNull('driver_id')
+            ->orderBy('departure_time')
+            ->get();
+
+        $avisados = 0;
+        $semTelefone = [];
+        foreach ($viagens->groupBy('driver_id') as $doMotorista) {
+            $motorista = $doMotorista->first()->driver;
+            if (! $motorista) {
+                continue;
+            }
+            if (! $motorista->whatsappPhoneNumber()) {
+                $semTelefone[] = $motorista->name;
+                continue;
+            }
+
+            $linhas = ["SysDoc - Suas viagens de hoje (".now()->format('d/m/Y')."), {$motorista->name}:"];
+            foreach ($doMotorista as $v) {
+                $rota = $v->route ? "{$v->route->origin}/{$v->route->origin_state} -> {$v->route->destination}/{$v->route->destination_state}" : 'Rota não informada';
+                $pessoas = $v->passageiros_count + $v->acompanhantes_count;
+                $detalhe = "{$pessoas} ".($pessoas === 1 ? 'pessoa' : 'pessoas')
+                    ." ({$v->passageiros_count} ".($v->passageiros_count === 1 ? 'passageiro' : 'passageiros')
+                    ." + {$v->acompanhantes_count} ".($v->acompanhantes_count === 1 ? 'acompanhante' : 'acompanhantes').')';
+                $placa = $v->vehicle?->license_plate ? " | veículo {$v->vehicle->license_plate}" : '';
+                $linhas[] = '- '.substr((string) $v->departure_time, 0, 5)." {$rota}{$placa} | {$detalhe}";
+            }
+
+            $resultado = $whatsapp->sendTextToUser($motorista, implode("\n", $linhas), ['origem' => 'viagens:avisar_motoristas']);
+            $avisados += ($resultado['ok'] ?? false) ? 1 : 0;
+        }
+
+        return response()->json(['avisados' => $avisados, 'viagens' => $viagens->count(), 'sem_telefone' => $semTelefone]);
+    }
+
     /**
      * Lista mínima de motoristas ativos (id + nome) para preencher o select de
      * motorista no cadastro/edição de viagem. Qualquer usuário autenticado que

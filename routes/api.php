@@ -611,6 +611,7 @@ Route::group(['middleware' => ['auth:sanctum', 'secretaria.active', 'route.pages
 
     //Trip
     Route::get('/trips/drivers-options', [TripController::class, 'drivers']);
+    Route::post('/trips/avisar-motoristas', [TripController::class, 'avisarMotoristas']);
     Route::apiResource('trips', TripController::class);
     Route::post('/trips/{trip}/replicate', [TripController::class, 'replicate']);
     Route::get('/trip-schedule', [\App\Http\Controllers\TripScheduleController::class, 'index']);
