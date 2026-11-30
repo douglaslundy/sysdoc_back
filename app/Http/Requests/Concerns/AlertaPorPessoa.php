@@ -5,7 +5,7 @@ namespace App\Http\Requests\Concerns;
 /** Alvo (CPF/CNS) e telefones avulsos dos alertas: guardados só com dígitos. */
 trait AlertaPorPessoa
 {
-    public const MODULOS_COM_ALVO = ['acesso', 'cidadao'];
+    public const MODULOS_COM_ALVO = ['acesso', 'cidadao', 'esus'];
 
     protected function prepareForValidation(): void
     {
@@ -30,7 +30,14 @@ trait AlertaPorPessoa
             array_unshift($alvo, 'required_if:modulo,'.implode(',', self::MODULOS_COM_ALVO));
         }
 
+        // Alerta e-SUS é agendado: frequência fechada e horário do dia.
+        $frequencia = $this->input('modulo') === 'esus'
+            ? [$criando ? 'required' : 'sometimes', 'in:diaria,semanal,mensal']
+            : ['nullable', 'string', 'max:60'];
+
         return [
+            'frequencia' => $frequencia,
+            'horario' => ['nullable', 'date_format:H:i'],
             'alvo_documento' => $alvo,
             'telefones' => 'nullable|array|max:10',
             'telefones.*' => ['string', 'regex:/^\d{10,13}$/'],

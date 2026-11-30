@@ -115,6 +115,9 @@ Route::get('/401', [AuthController::class, 'unauthorized'])->name('login');
 Route::middleware('throttle:login')->post('/login', [AuthController::class, 'login']);
 
 
+// Webhook do cron do cPanel: alertas de novos serviços do cidadão no e-SUS (chave ALERTAS_CRON_CHAVE)
+Route::middleware('throttle:10,1')->get('/cron/alertas-esus', \App\Http\Controllers\AlertaEsusCronController::class);
+
 // Rota pública para consulta da Queue por UUID
 Route::post('/queues/log-location', [QueueController::class, 'storeLocationLog']);
 

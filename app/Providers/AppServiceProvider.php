@@ -60,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(\App\Services\Secretarias\ActiveSecretaria::class);
+        $this->app->bind(\App\Services\Alertas\FonteEsus::class, \App\Services\Alertas\FonteEsusPec::class);
     }
 
     public function boot(): void

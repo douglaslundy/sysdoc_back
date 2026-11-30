@@ -149,6 +149,21 @@ return [
 
     // Alertas por pessoa (CPF/CNS): texto padrão do módulo cidadao e nome legível de cada ação ({{acao}}).
     'padrao_cidadao' => 'Alerta SysDoc: {{acao}} do cidadão {{cidadao_nome}} por {{usuario_nome}} em {{data_hora}}. IP: {{ip}}.',
+    // Alerta e-SUS (varredura agendada): gatilho => fontes (tabelas de fatos) e, se houver, prefixos de CBO aceitos.
+    'esus_gatilhos' => [
+        'esus_qualquer' => ['fontes' => ['atendimento', 'visita', 'odonto', 'vacina', 'procedimento', 'atividade_coletiva', 'cadastro']],
+        'esus_atendimento_medico' => ['fontes' => ['atendimento'], 'cbo' => ['2251', '2252', '2253', '2231']],
+        'esus_atendimento_enfermagem' => ['fontes' => ['atendimento'], 'cbo' => ['2235', '3222']],
+        'esus_atendimento_nutricao' => ['fontes' => ['atendimento'], 'cbo' => ['2237']],
+        'esus_atendimento_outros' => ['fontes' => ['atendimento'], 'cbo_exceto' => ['2251', '2252', '2253', '2231', '2235', '3222', '2237']],
+        'esus_visita_domiciliar' => ['fontes' => ['visita']],
+        'esus_odonto' => ['fontes' => ['odonto']],
+        'esus_vacina' => ['fontes' => ['vacina']],
+        'esus_procedimento' => ['fontes' => ['procedimento']],
+        'esus_atividade_coletiva' => ['fontes' => ['atividade_coletiva']],
+        'esus_cadastro_atualizado' => ['fontes' => ['cadastro']],
+    ],
+
     'acoes_pessoa' => [
         'usuario_login' => 'Usuário entrou no sistema',
         'cidadao_visualizado' => 'Visualizar cadastro',

@@ -28,6 +28,8 @@ class ProtocolAlert extends Model
         'prevenir_duplicidade',
         'alvo_documento',
         'telefones',
+        'horario',
+        'estado',
     ];
 
     protected $casts = [
@@ -35,6 +37,7 @@ class ProtocolAlert extends Model
         'canais' => 'array',
         'destinatarios' => 'array',
         'telefones' => 'array',
+        'estado' => 'array',
         'ativo' => 'boolean',
         'prevenir_duplicidade' => 'boolean',
         'sistema' => 'boolean',

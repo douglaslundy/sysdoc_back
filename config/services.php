@@ -14,6 +14,11 @@ return [
     |
     */
 
+    // Chave do webhook /api/cron/alertas-esus (cron do cPanel). Vazia = webhook desligado.
+    'alertas_cron' => [
+        'chave' => env('ALERTAS_CRON_CHAVE'),
+    ],
+
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
         'secret' => env('MAILGUN_SECRET'),
