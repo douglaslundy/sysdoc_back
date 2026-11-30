@@ -24,12 +24,15 @@ class ProtocolAlert extends Model
         'ativo',
         'frequencia',
         'prevenir_duplicidade',
+        'alvo_documento',
+        'telefones',
     ];
 
     protected $casts = [
         'condicoes' => 'array',
         'canais' => 'array',
         'destinatarios' => 'array',
+        'telefones' => 'array',
         'ativo' => 'boolean',
         'prevenir_duplicidade' => 'boolean',
         'sistema' => 'boolean',

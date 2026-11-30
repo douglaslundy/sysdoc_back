@@ -3,11 +3,14 @@
 namespace App\Http\Requests;
 
 use App\Http\Controllers\ProtocolAlertController;
+use App\Http\Requests\Concerns\AlertaPorPessoa;
 use Illuminate\Validation\Rule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateProtocolAlertRequest extends FormRequest
 {
+    use AlertaPorPessoa;
+
     public function authorize(): bool
     {
         return true;
@@ -31,6 +34,7 @@ class UpdateProtocolAlertRequest extends FormRequest
             'ativo' => 'nullable|boolean',
             'frequencia' => 'nullable|string|max:60',
             'prevenir_duplicidade' => 'nullable|boolean',
+            ...$this->regrasAlvoETelefones(false),
         ];
     }
 }

@@ -147,7 +147,28 @@ return [
 
     'padroes_gerais' => 'Alerta {{gatilho}} disparado para o modulo {{modulo}}.',
 
+    // Alertas por pessoa (CPF/CNS): texto padrão do módulo cidadao e nome legível de cada ação ({{acao}}).
+    'padrao_cidadao' => 'Alerta SysDoc: {{acao}} do cidadão {{cidadao_nome}} por {{usuario_nome}} em {{data_hora}}. IP: {{ip}}.',
+    'acoes_pessoa' => [
+        'usuario_login' => 'Usuário entrou no sistema',
+        'cidadao_visualizado' => 'Visualizar cadastro',
+        'cidadao_cadastrado' => 'Cadastro',
+        'cidadao_editado' => 'Edição do cadastro',
+        'cidadao_inativado' => 'Inativação do cadastro',
+        'cidadao_historico' => 'Consulta ao histórico',
+        'cidadao_fila_inserido' => 'Inserção em fila',
+        'cidadao_fila_atualizado' => 'Atualização na fila',
+        'cidadao_plano_tratamento' => 'Plano de tratamento',
+        'cidadao_viagem_inserido' => 'Inserção em viagem',
+        'cidadao_viagem_removido' => 'Remoção da viagem',
+        'cidadao_viagem_agendada' => 'Agendamento de viagem',
+        'cidadao_senha_emitida' => 'Senha de atendimento emitida',
+        'cidadao_atendimento_iniciado' => 'Atendimento iniciado',
+        'cidadao_exame_pedido' => 'Pedido de exame',
+    ],
+
     'padroes' => [
+        'usuario_login' => 'Alerta SysDoc: {{usuario_nome}} (CPF {{usuario_cpf}}) entrou no sistema em {{data_hora}}. IP: {{ip}}.',
         'solicitacao_exclusao_pendente' => 'Existe uma solicitacao pendente de exclusao para o documento {{documento_titulo}}. Acesse {{link_aprovacoes_documentos}} para analisar.',
         'solicitacao_exclusao_aprovada' => 'A solicitacao de exclusao do documento {{documento_titulo}} foi aprovada.',
         'solicitacao_exclusao_rejeitada' => 'A solicitacao de exclusao do documento {{documento_titulo}} foi rejeitada.',

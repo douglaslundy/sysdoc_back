@@ -42,6 +42,12 @@ class SystemAlertService
             ->get();
 
         foreach ($alerts as $alert) {
+            // Alerta de uma pessoa (CPF/CNS): só dispara quando o contexto é dela.
+            if ($alert->alvo_documento && ! $this->contextoEhDoAlvo((string) $alert->alvo_documento, $context)) {
+                continue;
+            }
+            $this->enviarAosTelefones($alert, $module, $trigger, $context);
+
             $recipients = $this->resolveRecipients((array) $alert->destinatarios, $context);
             // O alerta carrega título/assunto do registro: só vai a quem atende a secretaria dele.
             if ($secretariaId = $this->contextSecretariaId($context)) {
@@ -70,6 +76,35 @@ class SystemAlertService
                     }
                 }
             }
+        }
+    }
+
+    private function contextoEhDoAlvo(string $alvo, array $context): bool
+    {
+        $digitos = fn ($v) => preg_replace('/\D+/', '', (string) $v);
+        $documentos = [];
+        if (($usuario = $context['alvo_usuario'] ?? null) instanceof User) {
+            $documentos[] = $digitos($usuario->cpf);
+        }
+        if (($cidadao = $context['cidadao'] ?? null) instanceof Client) {
+            $documentos[] = $digitos($cidadao->cpf);
+            $documentos[] = $digitos($cidadao->cns);
+        }
+
+        return in_array($digitos($alvo), array_filter($documentos), true);
+    }
+
+    /** Números avulsos do alerta (só WhatsApp): não passam pelo filtro de secretaria, quem cadastra é o administrador. */
+    private function enviarAosTelefones(ProtocolAlert $alert, string $module, string $trigger, array $context): void
+    {
+        $telefones = array_filter((array) $alert->telefones);
+        if (! $telefones || ! in_array('whatsapp', (array) $alert->canais, true)) {
+            return;
+        }
+
+        $message = $this->renderTemplate($alert->template, $module, $trigger, $context);
+        foreach ($telefones as $telefone) {
+            $this->whatsapp->sendTextToNumber((string) $telefone, $message, ['origem' => "{$module}:{$trigger}", 'alerta_id' => $alert->id]);
         }
     }
 
@@ -210,14 +245,32 @@ class SystemAlertService
             '{{protocolo_status}}' => (string) ($protocol?->status ?? ''),
             '{{protocolo_autor}}' => (string) ($actor?->name ?? ''),
             '{{link_protocolos}}' => '/protocolo',
+            ...$this->variaveisPessoa($trigger, $context),
         ];
 
         // Sem texto na tela Alertas: vale o padrão do catálogo (config/alert_catalog.php), nunca texto fixo aqui.
-        $fallback = (string) config("alert_catalog.padroes.{$trigger}", config('alert_catalog.padroes_gerais'));
+        $padraoModulo = $module === 'cidadao' ? config('alert_catalog.padrao_cidadao') : null;
+        $fallback = (string) config("alert_catalog.padroes.{$trigger}", $padraoModulo ?? config('alert_catalog.padroes_gerais'));
 
         $content = trim((string) $template) !== '' ? (string) $template : $fallback;
 
         return str_replace(array_keys($replacements), array_values($replacements), $content);
+    }
+
+    /** Variáveis dos alertas de login e de ações com o cidadão. */
+    private function variaveisPessoa(string $trigger, array $context): array
+    {
+        $usuario = $context['actor'] ?? $context['alvo_usuario'] ?? null;
+        $cidadao = $context['cidadao'] ?? null;
+
+        return [
+            '{{usuario_nome}}' => (string) ($usuario?->name ?? ''),
+            '{{usuario_cpf}}' => (string) ($usuario?->cpf ?? ''),
+            '{{cidadao_nome}}' => (string) ($cidadao?->name ?? ''),
+            '{{acao}}' => (string) config("alert_catalog.acoes_pessoa.{$trigger}", $trigger),
+            '{{data_hora}}' => now()->format('d/m/Y H:i'),
+            '{{ip}}' => (string) ($context['ip'] ?? ''),
+        ];
     }
 
     private function subjectLine(string $name, string $module, string $trigger, array $context): string

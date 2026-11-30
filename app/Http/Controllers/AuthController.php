@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Rules\ValidCpf;
 use App\Services\AuditService;
+use App\Services\SystemAlertService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -56,6 +57,9 @@ class AuthController extends Controller
         $token = $user->createToken('token')->plainTextToken;
 
         AuditService::record('LOGIN', null, null, null, $user);
+        app(SystemAlertService::class)->dispatch('acesso', 'usuario_login', [
+            'alvo_usuario' => $user, 'actor' => $user, 'ip' => $request->ip(),
+        ]);
 
         return response()->json([
             'token' => $token,
