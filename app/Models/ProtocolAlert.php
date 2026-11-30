@@ -18,6 +18,7 @@ class ProtocolAlert extends Model
         'descricao',
         'modulo',
         'gatilho',
+        'gatilhos',
         'condicoes',
         'canais',
         'destinatarios',
@@ -36,6 +37,7 @@ class ProtocolAlert extends Model
         'condicoes' => 'array',
         'canais' => 'array',
         'destinatarios' => 'array',
+        'gatilhos' => 'array',
         'telefones' => 'array',
         'estado' => 'array',
         'ativo' => 'boolean',
@@ -43,8 +45,29 @@ class ProtocolAlert extends Model
         'sistema' => 'boolean',
     ];
 
+    /** Módulos em que um alerta pode ter várias ações (gatilhos). */
+    public const MODULOS_MULTIGATILHO = ['cidadao', 'esus'];
+
+    /** @return list<string> */
+    public function listaGatilhos(): array
+    {
+        return array_values(array_unique(array_filter((array) ($this->gatilhos ?: [$this->gatilho]))));
+    }
+
     protected static function booted(): void
     {
+        // `gatilho` = 1ª ação da lista (listagem e alertas antigos); fora dos módulos multigatilho a lista fica vazia.
+        static::saving(function (ProtocolAlert $alerta): void {
+            if (! in_array($alerta->modulo, self::MODULOS_MULTIGATILHO, true)) {
+                $alerta->gatilhos = null;
+
+                return;
+            }
+            $lista = $alerta->isDirty('gatilho') && ! $alerta->isDirty('gatilhos') ? [$alerta->gatilho] : $alerta->listaGatilhos();
+            $alerta->gatilhos = $lista;
+            $alerta->gatilho = $lista[0] ?? $alerta->gatilho;
+        });
+
         // Envio consulta um cache "módulo tem alerta ativo?": qualquer mudança no alerta limpa o módulo antigo e o novo.
         $limpar = function (ProtocolAlert $alerta): void {
             foreach (array_unique(array_filter([$alerta->modulo, $alerta->getOriginal('modulo')])) as $modulo) {

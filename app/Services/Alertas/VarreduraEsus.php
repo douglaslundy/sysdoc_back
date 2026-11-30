@@ -79,11 +79,15 @@ class VarreduraEsus
     /** @return bool se enviou mensagem */
     private function rodar(ProtocolAlert $alerta, Carbon $agora): bool
     {
-        $regra = config("alert_catalog.esus_gatilhos.{$alerta->gatilho}");
-        if (! $regra) {
+        // Várias ações no mesmo alerta: une as fontes; cada registro passa se alguma ação que lê a fonte dele aceitar.
+        $regras = array_values(array_filter(array_map(
+            fn (string $g) => config("alert_catalog.esus_gatilhos.{$g}"),
+            $alerta->listaGatilhos()
+        )));
+        if (! $regras) {
             return false;
         }
-        $fontes = $regra['fontes'];
+        $fontes = array_values(array_unique(array_merge(...array_column($regras, 'fontes'))));
         $estado = (array) $alerta->estado;
         $marcas = (array) ($estado['marcas'] ?? []);
 
@@ -102,7 +106,9 @@ class VarreduraEsus
             foreach ($novos as $fonte => $registros) {
                 foreach ($registros as $r) {
                     $marcas[$fonte] = max((int) ($marcas[$fonte] ?? 0), (int) $r['id']);
-                    if ($this->aceitaCbo($regra, (string) ($r['cbo'] ?? ''))) {
+                    $aceita = collect($regras)->contains(fn ($regra) => in_array($fonte, $regra['fontes'], true)
+                        && $this->aceitaCbo($regra, (string) ($r['cbo'] ?? '')));
+                    if ($aceita) {
                         $linhas[] = $r;
                     }
                 }
@@ -145,7 +151,7 @@ class VarreduraEsus
         $mensagem = implode("\n", $texto);
 
         foreach (array_filter((array) $alerta->telefones) as $telefone) {
-            $this->whatsapp->sendTextToNumber((string) $telefone, $mensagem, ['origem' => "esus:{$alerta->gatilho}", 'alerta_id' => $alerta->id]);
+            $this->whatsapp->sendTextToNumber((string) $telefone, $mensagem, ['origem' => 'esus:'.implode(',', $alerta->listaGatilhos()), 'alerta_id' => $alerta->id]);
         }
     }
 }

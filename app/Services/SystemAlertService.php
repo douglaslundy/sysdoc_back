@@ -56,7 +56,7 @@ class SystemAlertService
         $alerts = ProtocolAlert::query()
             ->where('ativo', true)
             ->where('modulo', $module)
-            ->where('gatilho', $trigger)
+            ->where(fn ($q) => $q->where('gatilho', $trigger)->orWhereJsonContains('gatilhos', $trigger))
             ->orderBy('id')
             ->get();
 
@@ -65,7 +65,13 @@ class SystemAlertService
             if ($alert->alvo_documento && ! $this->contextoEhDoAlvo((string) $alert->alvo_documento, $context)) {
                 continue;
             }
-            $this->enviarAosTelefones($alert, $module, $trigger, $context);
+            try {
+                $this->enviarAosTelefones($alert, $module, $trigger, $context);
+            } catch (\Throwable $e) {
+                // Falha antes do envio não pode sumir: aparece em Mensagens enviadas como erro.
+                report($e);
+                MessageLogger::log('whatsapp', implode(', ', (array) $alert->telefones) ?: '—', null, (string) $alert->nome, ['ok' => false, 'error' => 'Falha ao montar o alerta: '.$e->getMessage()], ['origem' => "{$module}:{$trigger}"]);
+            }
 
             $recipients = $this->resolveRecipients((array) $alert->destinatarios, $context);
             // O alerta carrega título/assunto do registro: só vai a quem atende a secretaria dele.

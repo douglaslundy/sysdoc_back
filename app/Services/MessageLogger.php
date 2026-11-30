@@ -26,7 +26,7 @@ class MessageLogger
                 'mensagem' => $mensagem,
                 'status' => $ok ? 'enviado' : 'erro',
                 'erro' => $ok ? null : ($result['error'] ?? 'Erro ao enviar mensagem.'),
-                'origem' => $meta['origem'] ?? null,
+                'origem' => isset($meta['origem']) ? mb_substr((string) $meta['origem'], 0, 120) : null,
                 'protocol_id' => $meta['protocol_id'] ?? null,
                 'enviada_em' => $ok ? now() : null,
             ]);

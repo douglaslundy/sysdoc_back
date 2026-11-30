@@ -20,6 +20,12 @@ trait AlertaPorPessoa
                 fn ($t) => $t !== ''
             ));
         }
+        if (is_array($this->input('gatilhos'))) {
+            $dados['gatilhos'] = array_values(array_unique(array_filter(array_map('strval', $this->input('gatilhos')))));
+            if ($dados['gatilhos']) {
+                $dados['gatilho'] = $dados['gatilhos'][0]; // 1ª ação vira o gatilho principal
+            }
+        }
         $this->merge($dados);
     }
 
@@ -39,6 +45,8 @@ trait AlertaPorPessoa
             'frequencia' => $frequencia,
             'horario' => ['nullable', 'date_format:H:i'],
             'alvo_documento' => $alvo,
+            'gatilhos' => 'nullable|array|min:1|max:30',
+            'gatilhos.*' => 'string|max:80',
             'telefones' => 'nullable|array|max:10',
             'telefones.*' => ['string', 'regex:/^\d{10,13}$/'],
         ];
