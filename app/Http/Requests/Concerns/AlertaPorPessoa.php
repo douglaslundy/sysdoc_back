@@ -16,7 +16,7 @@ trait AlertaPorPessoa
         }
         if (is_array($this->input('telefones'))) {
             $dados['telefones'] = array_values(array_filter(
-                array_map(fn ($t) => preg_replace('/\D+/', '', (string) $t), $this->input('telefones')),
+                array_map(fn ($t) => self::telefoneSem55((string) $t), $this->input('telefones')),
                 fn ($t) => $t !== ''
             ));
         }
@@ -27,6 +27,27 @@ trait AlertaPorPessoa
             }
         }
         $this->merge($dados);
+    }
+
+    /** Só dígitos e sem o 55 do Brasil: o envio (WhatsappEvolutionService) põe o 55 de volta. */
+    public static function telefoneSem55(string $telefone): string
+    {
+        $digitos = preg_replace('/\D+/', '', $telefone);
+
+        return preg_match('/^55\d{10,11}$/', $digitos) ? substr($digitos, 2) : $digitos;
+    }
+
+    /** Edição: trocar o módulo para um de pessoa (ou apagar o alvo) sem CPF/CNS faria o alerta valer para qualquer pessoa. */
+    protected function exigirAlvoNaEdicao(\Illuminate\Validation\Validator $validator, ?\App\Models\ProtocolAlert $alerta): void
+    {
+        if (! $alerta || $alerta->sistema) {
+            return;
+        }
+        $modulo = (string) $this->input('modulo', $alerta->modulo);
+        $alvo = $this->has('alvo_documento') ? $this->input('alvo_documento') : $alerta->alvo_documento;
+        if (in_array($modulo, self::MODULOS_COM_ALVO, true) && ! $alvo) {
+            $validator->errors()->add('alvo_documento', 'Informe o CPF ou cartão SUS da pessoa monitorada.');
+        }
     }
 
     protected function regrasAlvoETelefones(bool $criando): array

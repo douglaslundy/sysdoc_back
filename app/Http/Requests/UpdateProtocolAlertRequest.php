@@ -37,4 +37,9 @@ class UpdateProtocolAlertRequest extends FormRequest
             ...$this->regrasAlvoETelefones(false),
         ];
     }
+
+    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    {
+        $validator->after(fn ($v) => $this->exigirAlvoNaEdicao($v, \App\Models\ProtocolAlert::find((int) $this->route('id'))));
+    }
 }
