@@ -3,6 +3,7 @@
 namespace App\Services\Alertas;
 
 use App\Models\ProtocolAlert;
+use App\Services\SystemAlertService;
 use App\Services\WhatsappEvolutionService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -26,6 +27,10 @@ class VarreduraEsus
     public function executar(): array
     {
         $resultado = ['rodados' => 0, 'enviados' => 0];
+        // Mesmo portão do webhook (vale também para o comando artisan): nenhum alerta ativo, nada a fazer.
+        if (! SystemAlertService::moduloTemAlertaAtivo('esus')) {
+            return $resultado;
+        }
         $trava = Cache::lock('alertas:esus', 600);
         if (! $trava->get()) {
             return $resultado; // outra chamada ainda está rodando

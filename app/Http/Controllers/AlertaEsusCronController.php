@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Alertas\VarreduraEsus;
+use App\Services\SystemAlertService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -19,8 +20,13 @@ class AlertaEsusCronController extends Controller
             return response()->json(['message' => 'Chave inválida.'], 403);
         }
 
+        // Portão: sem alerta e-SUS ativo (admin desativou), responde na hora sem tocar banco nem e-SUS.
+        if (! SystemAlertService::moduloTemAlertaAtivo('esus')) {
+            return response()->json(['portao' => 'fechado', 'rodados' => 0, 'enviados' => 0]);
+        }
+
         @set_time_limit(300);
 
-        return response()->json($varredura->executar());
+        return response()->json(['portao' => 'aberto', ...$varredura->executar()]);
     }
 }
