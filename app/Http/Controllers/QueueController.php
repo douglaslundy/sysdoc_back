@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AlertaCidadao;
 use App\Http\Requests\StoreLocationLogQueueRequest;
 use App\Http\Requests\ListQueuesRequest;
 use App\Http\Requests\StoreQueueRequest;
@@ -127,6 +128,7 @@ class QueueController extends Controller
             'secretaria_id' => EscopoAlmoxarifado::id($request->input('secretaria_id')),
         ]);
         AuditService::record('CREATE', $queue, null, $queue->toArray());
+        AlertaCidadao::disparar('cidadao_fila_inserido', $queue->id_client);
 
         $queue->load('client', 'speciality', 'user', 'doneBy')->loadCount('attachments');
         $queue->position = $this->calculateQueuePosition($queue);
@@ -145,6 +147,7 @@ class QueueController extends Controller
         $old = $queue->toArray();
         $queue->update($request->validated());
         AuditService::record('UPDATE', $queue, $old, $queue->toArray());
+        AlertaCidadao::disparar('cidadao_fila_atualizado', $queue->id_client);
 
         if ($queue->done == true) {
             Queue::where('id_specialities', $queue->id_specialities)

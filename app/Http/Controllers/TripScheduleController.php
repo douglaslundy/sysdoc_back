@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AlertaCidadao;
 use App\Http\Requests\IndexTripScheduleRequest;
 use App\Http\Requests\SendTripScheduleRequest;
 use App\Http\Requests\StoreTripScheduleRequest;
@@ -100,6 +101,10 @@ class TripScheduleController extends Controller
 
             return $criados;
         });
+
+        foreach ($criados as $entrada) {
+            AlertaCidadao::disparar('cidadao_viagem_agendada', $entrada->client_id);
+        }
 
         return response()->json(collect($criados)->map->load('client'), 201);
     }

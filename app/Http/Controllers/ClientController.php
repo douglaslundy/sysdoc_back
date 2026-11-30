@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AlertaCidadao;
 use App\Http\Requests\ClientRequest;
 use App\Http\Requests\DeleteDuplicateClientsRequest;
 use App\Http\Requests\ListClientsRequest;
@@ -165,6 +166,8 @@ class ClientController extends Controller
             return $client;
         });
 
+        AlertaCidadao::disparar('cidadao_cadastrado', $client);
+
         return response()->json(['status' => 'created', 'client' => $client->load('addresses')], 201);
     }
 
@@ -194,6 +197,8 @@ class ClientController extends Controller
             'email' => $client->email,
             'phone' => $client->phone,
         ]);
+
+        AlertaCidadao::disparar('cidadao_visualizado', $client);
 
         return response()->json($client);
     }
@@ -253,6 +258,8 @@ class ClientController extends Controller
             ])->save();
         });
 
+        AlertaCidadao::disparar('cidadao_editado', $client);
+
         return response()->json([
             'message' => 'Client updated successfully!',
             'client'  => $client->fresh()->load('addresses'),
@@ -278,6 +285,7 @@ class ClientController extends Controller
             ], 404);
         }
         $client->update(['active' => false]);
+        AlertaCidadao::disparar('cidadao_inativado', $client);
 
         return response()->json([
             'message' => 'Client inactivated successfully!',

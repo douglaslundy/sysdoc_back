@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AlertaCidadao;
 use App\Http\Requests\CallNextAttendanceRequest;
 use App\Http\Requests\CallSpecificAttendanceRequest;
 use App\Http\Requests\CreateTicketAttendanceRequest;
@@ -45,6 +46,8 @@ class AttendanceController extends Controller
             isset($validated['roomId']) ? (int) $validated['roomId'] : null,
             isset($validated['secretaria_id']) ? (int) $validated['secretaria_id'] : null
         );
+
+        AlertaCidadao::disparar('cidadao_senha_emitida', (int) $validated['clientId']);
 
         return response()->json($ticket, 201);
     }
@@ -162,7 +165,10 @@ class AttendanceController extends Controller
     public function serviceStart(int $ticketId): JsonResponse
     {
         try {
-            return response()->json($this->serviceFlow->start($ticketId));
+            $ticket = $this->serviceFlow->start($ticketId);
+            AlertaCidadao::disparar('cidadao_atendimento_iniciado', $ticket->client_id ?? null);
+
+            return response()->json($ticket);
         } catch (ModelNotFoundException $e) {
             return response()->json(['message' => 'Senha não encontrada.'], 404);
         } catch (DomainException $e) {

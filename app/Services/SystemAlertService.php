@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Client;
 use App\Models\ProtocolAlert;
 use App\Models\User;
 use App\Services\Secretarias\SecretariaMembership;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AlertaCidadao;
 use App\Http\Requests\AtualizarStatusPedidoExameRequest;
 use App\Http\Requests\StorePedidoExameRequest;
 use App\Http\Requests\UpdatePedidoExameRequest;
@@ -95,6 +96,8 @@ class PedidoExameController extends Controller
             DB::rollBack();
             throw $e;
         }
+
+        AlertaCidadao::disparar('cidadao_exame_pedido', $pedido->client_id);
 
         return response()->json([
             'message' => 'Pedido criado com sucesso!',

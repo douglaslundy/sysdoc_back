@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AlertaCidadao;
 use App\Models\AuditLog;
 use App\Models\Client;
 use App\Services\Audit\AuditDescriber;
@@ -83,6 +84,8 @@ class ClientHistoryController extends Controller
                 'data' => $log->created_at?->toISOString(),
             ];
         });
+
+        AlertaCidadao::disparar('cidadao_historico', $client);
 
         return response()->json($page);
     }

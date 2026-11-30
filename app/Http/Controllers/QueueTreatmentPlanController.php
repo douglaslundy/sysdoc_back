@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AlertaCidadao;
 use App\Models\Queue;
 use App\Models\QueueTreatmentPlan;
 use App\Models\QueueTreatmentSession;
@@ -108,6 +109,8 @@ class QueueTreatmentPlanController extends Controller
         }
 
         $plan->load('sessions');
+
+        AlertaCidadao::disparar('cidadao_plano_tratamento', $queue->id_client);
 
         return response()->json($this->formatPlan($plan), 201);
     }

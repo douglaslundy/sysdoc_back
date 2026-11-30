@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AlertaCidadao;
 use App\Http\Requests\ReplicateTripRequest;
 use App\Http\Requests\TripClientRequest;
 use App\Http\Requests\TripRequest;
@@ -180,6 +181,7 @@ class TripController extends Controller
 
     public function deleteTripClient($id)
     {
+        $clienteRemovido = TripClient::whereKey($id)->value('client_id');
         $tripId = DB::transaction(function () use ($id) {
             $cli = TripClient::findOrFail($id);
             TripClient::where('companion_of', $cli->id)->delete(); // acompanhantes saem junto com o passageiro
@@ -190,12 +192,15 @@ class TripController extends Controller
 
         $trip = Trip::with(['driver', 'vehicle', 'route', 'clients'])->findOrFail($tripId);
 
+        AlertaCidadao::disparar('cidadao_viagem_removido', $clienteRemovido);
+
         return response()->json(['status' => 'client deleted', 'trip' => $trip], 201);
     }
 
     public function insertTripClient(TripClientRequest $request)
     {
         $tripClient = DB::transaction(fn () => TripClient::create($request->all()));
+        AlertaCidadao::disparar('cidadao_viagem_inserido', $tripClient->client_id);
 
         $trip = Trip::with(['driver', 'vehicle', 'route', 'clients'])->findOrFail($request->trip_id);
 
