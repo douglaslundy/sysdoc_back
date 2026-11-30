@@ -10,9 +10,9 @@ class PainelPublicoLado extends Model
 
     protected $table = 'painel_publico_lados';
 
-    protected $fillable = ['lado', 'ativo', 'tempo_ocioso_s', 'cnes'];
+    protected $fillable = ['lado', 'ativo', 'tempo_ocioso_s', 'cnes', 'volume_midia', 'volume_fundo'];
 
-    protected $casts = ['ativo' => 'boolean', 'tempo_ocioso_s' => 'integer'];
+    protected $casts = ['ativo' => 'boolean', 'tempo_ocioso_s' => 'integer', 'volume_midia' => 'integer', 'volume_fundo' => 'integer'];
 
     public static function doLado(string $lado): self
     {
@@ -42,6 +42,8 @@ class PainelPublicoLado extends Model
             'ativo' => (bool) $this->ativo,
             'tempo_ocioso_s' => (int) ($this->tempo_ocioso_s ?? 30),
             'cnes' => $this->cnes,
+            'volume_midia' => (int) ($this->volume_midia ?? 100),
+            'volume_fundo' => (int) ($this->volume_fundo ?? 15),
             'midias' => $midias->map->paraPublico()->values()->all(),
         ];
     }

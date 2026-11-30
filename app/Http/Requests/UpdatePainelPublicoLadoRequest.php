@@ -17,6 +17,8 @@ class UpdatePainelPublicoLadoRequest extends FormRequest
             'ativo' => 'required|boolean',
             'tempo_ocioso_s' => 'required|integer|min:5|max:600',
             'cnes' => ['nullable', 'string', 'regex:/^\d{7}$/'],
+            'volume_midia' => 'sometimes|integer|min:0|max:100',
+            'volume_fundo' => 'sometimes|integer|min:0|max:100',
         ];
     }
 }
