@@ -47,18 +47,28 @@ class TripController extends Controller
                 continue;
             }
 
-            $linhas = ["SysDoc - Suas viagens de amanhã, *".$amanha->format('d/m/Y')."* (data da viagem), {$motorista->name}:"];
+            // Formato pedido: data e nome em negrito (*...*), nome/rota/placa em maiúsculas, cada dado na sua linha
+            // com linha em branco entre eles (WhatsApp no celular fica legível).
+            $maiusculo = fn (?string $texto) => mb_strtoupper(trim((string) $texto), 'UTF-8');
+            $blocos = [
+                'SysDoc - Suas viagens de amanhã, *'.$amanha->format('d/m/Y').'*',
+                '*'.$maiusculo($motorista->name).'*:',
+            ];
             foreach ($doMotorista as $v) {
-                $rota = $v->route ? "{$v->route->origin}/{$v->route->origin_state} -> {$v->route->destination}/{$v->route->destination_state}" : 'Rota não informada';
+                $rota = $v->route
+                    ? $maiusculo("{$v->route->origin}/{$v->route->origin_state} -> {$v->route->destination}/{$v->route->destination_state}")
+                    : 'ROTA NÃO INFORMADA';
                 $pessoas = $v->passageiros_count + $v->acompanhantes_count;
-                $detalhe = "{$pessoas} ".($pessoas === 1 ? 'pessoa' : 'pessoas')
+                $blocos[] = '- '.substr((string) $v->departure_time, 0, 5)." {$rota}";
+                if ($v->vehicle?->license_plate) {
+                    $blocos[] = 'veículo '.$maiusculo($v->vehicle->license_plate);
+                }
+                $blocos[] = "{$pessoas} ".($pessoas === 1 ? 'pessoa' : 'pessoas')
                     ." ({$v->passageiros_count} ".($v->passageiros_count === 1 ? 'passageiro' : 'passageiros')
                     ." + {$v->acompanhantes_count} ".($v->acompanhantes_count === 1 ? 'acompanhante' : 'acompanhantes').')';
-                $placa = $v->vehicle?->license_plate ? " | veículo {$v->vehicle->license_plate}" : '';
-                $linhas[] = '- '.substr((string) $v->departure_time, 0, 5)." {$rota}{$placa} | {$detalhe}";
             }
 
-            $resultado = $whatsapp->sendTextToUser($motorista, implode("\n", $linhas), ['origem' => 'viagens:avisar_motoristas']);
+            $resultado = $whatsapp->sendTextToUser($motorista, implode("\n\n", $blocos), ['origem' => 'viagens:avisar_motoristas']);
             $avisados += ($resultado['ok'] ?? false) ? 1 : 0;
         }
 
