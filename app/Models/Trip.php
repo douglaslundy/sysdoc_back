@@ -18,6 +18,16 @@ class Trip extends Model
         'obs',
     ];
 
+    protected $casts = [
+        'aviso_motorista_em' => 'datetime',
+    ];
+
+    /** O motorista atual já recebeu esta viagem por WhatsApp. */
+    public function motoristaAvisado(): bool
+    {
+        return $this->driver_id && (int) $this->aviso_motorista_id === (int) $this->driver_id;
+    }
+
     public function driver()
     {
         return $this->belongsTo(User::class, 'driver_id');

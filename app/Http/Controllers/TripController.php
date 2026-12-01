@@ -10,7 +10,7 @@ use App\Http\Requests\TripRequest;
 use App\Models\Trip;
 use App\Models\TripClient;
 use App\Models\User;
-use App\Services\WhatsappEvolutionService;
+use App\Services\Viagens\AvisoMotorista;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,57 +22,53 @@ class TripController extends Controller
      * uma mensagem de WhatsApp com todas as suas viagens do dia: hora, rota, veículo e pessoas.
      * Amanhã porque a lista do dia seguinte é fechada à tarde e o aviso sai logo depois.
      */
-    public function avisarMotoristas(AvisarMotoristasRequest $request, WhatsappEvolutionService $whatsapp): JsonResponse
+    public function avisarMotoristas(AvisarMotoristasRequest $request, AvisoMotorista $aviso): JsonResponse
     {
         $amanha = now()->addDay();
-        $viagens = Trip::with(['driver', 'vehicle', 'route'])
-            ->withCount([
-                'clients as passageiros_count' => fn ($q) => $q->whereNull('trip_clients.companion_of'),
-                'clients as acompanhantes_count' => fn ($q) => $q->whereNotNull('trip_clients.companion_of'),
-            ])
+        $viagens = AvisoMotorista::comContagens(Trip::with(['driver', 'vehicle', 'route']))
             ->whereDate('departure_date', $amanha->toDateString())
             ->whereNotNull('driver_id')
             ->orderBy('departure_time')
             ->get();
 
         $avisados = 0;
+        $jaAvisados = 0;
         $semTelefone = [];
         foreach ($viagens->groupBy('driver_id') as $doMotorista) {
             $motorista = $doMotorista->first()->driver;
             if (! $motorista) {
                 continue;
             }
+            // Já recebeu todas: não reenvia (confunde). Com alguma nova, recebe a lista completa do dia.
+            if ($doMotorista->every(fn (Trip $v) => $v->motoristaAvisado())) {
+                $jaAvisados++;
+                continue;
+            }
             if (! $motorista->whatsappPhoneNumber()) {
                 $semTelefone[] = $motorista->name;
                 continue;
             }
-
-            // Formato pedido: data e nome em negrito (*...*), nome/rota/placa em maiúsculas, cada dado na sua linha
-            // com linha em branco entre eles (WhatsApp no celular fica legível).
-            $maiusculo = fn (?string $texto) => mb_strtoupper(trim((string) $texto), 'UTF-8');
-            $blocos = [
-                'SysDoc - Suas viagens de amanhã, *'.$amanha->format('d/m/Y').'*',
-                '*'.$maiusculo($motorista->name).'*:',
-            ];
-            foreach ($doMotorista as $v) {
-                $rota = $v->route
-                    ? $maiusculo("{$v->route->origin}/{$v->route->origin_state} -> {$v->route->destination}/{$v->route->destination_state}")
-                    : 'ROTA NÃO INFORMADA';
-                $pessoas = $v->passageiros_count + $v->acompanhantes_count;
-                $blocos[] = '- '.substr((string) $v->departure_time, 0, 5)." {$rota}";
-                if ($v->vehicle?->license_plate) {
-                    $blocos[] = 'veículo '.$maiusculo($v->vehicle->license_plate);
-                }
-                $blocos[] = "{$pessoas} ".($pessoas === 1 ? 'pessoa' : 'pessoas')
-                    ." ({$v->passageiros_count} ".($v->passageiros_count === 1 ? 'passageiro' : 'passageiros')
-                    ." + {$v->acompanhantes_count} ".($v->acompanhantes_count === 1 ? 'acompanhante' : 'acompanhantes').')';
-            }
-
-            $resultado = $whatsapp->sendTextToUser($motorista, implode("\n\n", $blocos), ['origem' => 'viagens:avisar_motoristas']);
-            $avisados += ($resultado['ok'] ?? false) ? 1 : 0;
+            $avisados += $aviso->enviarListaDoDia($motorista, $doMotorista, $amanha) ? 1 : 0;
         }
 
-        return response()->json(['avisados' => $avisados, 'viagens' => $viagens->count(), 'sem_telefone' => $semTelefone, 'data' => $amanha->toDateString()]);
+        return response()->json([
+            'avisados' => $avisados, 'ja_avisados' => $jaAvisados, 'viagens' => $viagens->count(),
+            'sem_telefone' => $semTelefone, 'data' => $amanha->toDateString(),
+        ]);
+    }
+
+    /** Botão da linha: envia só esta viagem (qualquer data) ao motorista dela, mesmo se já avisada. */
+    public function avisarMotorista(Trip $trip, AvisoMotorista $aviso): JsonResponse
+    {
+        if (! $trip->driver_id || ! $trip->driver) {
+            return response()->json(['message' => 'A viagem não tem motorista.'], 422);
+        }
+        if (! $trip->driver->whatsappPhoneNumber()) {
+            return response()->json(['message' => "O motorista {$trip->driver->name} não tem telefone cadastrado."], 422);
+        }
+        $ok = $aviso->enviarViagem($trip);
+
+        return response()->json(['ok' => $ok, 'trip' => $trip->fresh()], $ok ? 200 : 502);
     }
 
     /**
@@ -181,10 +177,12 @@ class TripController extends Controller
      */
     public function update(TripRequest $request, Trip $trip)
     {
+        $antes = $trip->getRawOriginal();
         DB::transaction(function () use ($request, $trip) {
             $trip->update($request->only(['vehicle_id', 'driver_id', 'route_id', 'departure_date', 'departure_time', 'obs']));
-            $trip->load('driver', 'route', 'vehicle', 'user', 'clients');
         });
+        app(AvisoMotorista::class)->aposEditar($trip, $antes);
+        $trip->load('driver', 'route', 'vehicle', 'user', 'clients');
 
         return response()->json(['status' => 'updated', 'trip' => $trip], 200);
     }
@@ -235,6 +233,7 @@ class TripController extends Controller
     public function destroy($id)
     {
         $trip = Trip::findOrFail($id);
+        app(AvisoMotorista::class)->aoExcluir($trip);
         $trip->delete();
 
         return response()->json(null, 204);
