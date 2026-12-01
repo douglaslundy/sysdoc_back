@@ -60,6 +60,8 @@ class WhatsappEvolutionService
             ];
         }
 
+        $normalized = $this->numeroReal($config, $instance, $normalized);
+
         try {
             $response = $this->request($config)->post("/message/sendText/{$instance}", [
                 'number' => $normalized,
@@ -102,6 +104,34 @@ class WhatsappEvolutionService
         }
 
         return $request;
+    }
+
+    /**
+     * Número como o WhatsApp o registrou: conta antiga pode estar sem o 9 (ex.: 553584297193) e o envio ao
+     * número com 9 fica sem entrega, embora a Evolution responda sucesso. Pergunta à Evolution (cache de 1 dia);
+     * se a consulta falhar ou o número não existir, envia como veio.
+     */
+    private function numeroReal(NotificationChannelConfig $config, string $instance, string $numero): string
+    {
+        $chave = "whatsapp_numero_real:{$instance}:{$numero}";
+        if ($salvo = \Illuminate\Support\Facades\Cache::get($chave)) {
+            return $salvo;
+        }
+
+        try {
+            $resposta = $this->request($config)->timeout(10)->post("/chat/whatsappNumbers/{$instance}", ['numbers' => [$numero]]);
+            $item = collect($resposta->successful() ? (array) $resposta->json() : [])->first();
+            $jid = (string) data_get($item, 'jid', '');
+            if (data_get($item, 'exists') === true && preg_match('/^(\d{10,15})@s\.whatsapp\.net$/', $jid, $m)) {
+                \Illuminate\Support\Facades\Cache::put($chave, $m[1], now()->addDay());
+
+                return $m[1];
+            }
+        } catch (\Throwable) {
+            // Sem resposta da consulta: segue com o número informado.
+        }
+
+        return $numero;
     }
 
     private function normalizeBrazilianNumber(string $number): string
