@@ -33,7 +33,7 @@ class AuthController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        $token = $user->createToken('token')->plainTextToken;
+        $token = $this->issueSingleSessionToken($user);
 
         return response()->json([
             'token' => $token,
@@ -54,7 +54,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'Usuário ou senha inválidos.'], 401);
         }
 
-        $token = $user->createToken('token')->plainTextToken;
+        $token = $this->issueSingleSessionToken($user);
 
         AuditService::record('LOGIN', null, null, null, $user);
         app(SystemAlertService::class)->dispatch('acesso', 'usuario_login', [
@@ -82,6 +82,24 @@ class AuthController extends Controller
         auth()->user()->tokens()->delete();
 
         return response()->json(['message' => 'Logout efetuado com sucesso.']);
+    }
+
+    /** Heartbeat do front: so cliques/teclas reais chegam aqui, entao so eles renovam a inatividade. */
+    public function activity(Request $request)
+    {
+        $request->user()->currentAccessToken()->forceFill(['last_activity_at' => now()])->saveQuietly();
+
+        return response()->noContent();
+    }
+
+    /** Sessao unica: um novo login apaga os tokens anteriores (o outro dispositivo cai no proximo 401). */
+    private function issueSingleSessionToken(User $user): string
+    {
+        $user->tokens()->delete();
+        $created = $user->createToken('token');
+        $created->accessToken->forceFill(['last_activity_at' => now()])->save();
+
+        return $created->plainTextToken;
     }
 
     private function userPayload(User $user): array

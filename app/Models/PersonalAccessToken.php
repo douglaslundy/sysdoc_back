@@ -14,6 +14,11 @@ class PersonalAccessToken extends SanctumPersonalAccessToken
 {
     public const LAST_USED_RESOLUTION_MINUTES = 5;
 
+    protected function casts(): array
+    {
+        return [...parent::casts(), 'last_activity_at' => 'datetime'];
+    }
+
     public function save(array $options = [])
     {
         if ($this->exists && array_keys($this->getDirty()) === ['last_used_at']) {

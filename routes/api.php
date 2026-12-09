@@ -164,10 +164,11 @@ Route::middleware('throttle:ouvidoria-consulta')->post('/public/ouvidoria/consul
 Route::middleware('throttle:forgot-password')->post('/forgot-password', [PasswordResetController::class, 'sendLink']);
 Route::middleware('throttle:5,1')->post('/reset-password', [PasswordResetController::class, 'reset']);
 
-Route::group(['middleware' => ['auth:sanctum', 'secretaria.active', 'route.pages']], function () {
+Route::group(['middleware' => ['auth:sanctum', 'session.idle', 'secretaria.active', 'route.pages']], function () {
 
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/validate', [AuthController::class, 'validateToken']);
+    Route::post('/session/activity', [AuthController::class, 'activity']);
     Route::post('/audit/page-view', [PageViewAuditController::class, 'store']);
 
     // Atendimento ao cliente por senha
@@ -477,6 +478,8 @@ Route::group(['middleware' => ['auth:sanctum', 'secretaria.active', 'route.pages
 
     // Backup do banco de dados (somente admin)
     Route::middleware('admin')->group(function () {
+        Route::get('/session/config', [\App\Http\Controllers\SessionConfigController::class, 'show']);
+        Route::put('/session/config', [\App\Http\Controllers\SessionConfigController::class, 'update']);
         Route::get('/chat/config', [ChatRealtimeConfigController::class, 'show']);
         Route::put('/chat/config', [ChatRealtimeConfigController::class, 'update']);
         Route::patch('/chat/config/status', [ChatRealtimeConfigController::class, 'setActive']);

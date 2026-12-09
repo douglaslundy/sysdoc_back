@@ -54,6 +54,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'page.permission' => Middleware\EnsurePagePermission::class,
             'secretaria.active' => Middleware\ResolveActiveSecretaria::class,
             'secretaria.only' => Middleware\OnlySecretaria::class,
+            'session.idle' => Middleware\EnforceIdleTimeout::class,
             'route.pages' => Middleware\EnforceRoutePagePolicy::class,
         ]);
 

@@ -26,7 +26,7 @@ class SistemaPageSeeder extends Seeder
             ->whereIn('system_page_id', function ($query) {
                 $query->select('id')
                     ->from('system_pages')
-                    ->whereIn('path', ['/configuracoes/whatsapp', '/configuracoes/email', '/configuracoes/chat', '/protocolo/alertas', '/sistema/alertas', '/sistema/mensagens-enviadas', '/sistema/ips-banidos']);
+                    ->whereIn('path', ['/configuracoes/whatsapp', '/configuracoes/email', '/configuracoes/chat', '/protocolo/alertas', '/sistema/alertas', '/sistema/mensagens-enviadas', '/sistema/ips-banidos', '/sistema/sessao']);
             })
             ->delete();
 
@@ -41,6 +41,7 @@ class SistemaPageSeeder extends Seeder
             ['titulo' => 'Alertas', 'path' => '/sistema/alertas', 'icone' => 'bell', 'ordem' => 4],
             ['titulo' => 'Mensagens enviadas', 'path' => '/sistema/mensagens-enviadas', 'icone' => 'send', 'ordem' => 5],
             ['titulo' => 'IPs banidos', 'path' => '/sistema/ips-banidos', 'icone' => 'slash', 'ordem' => 6],
+            ['titulo' => 'Sessão', 'path' => '/sistema/sessao', 'icone' => 'clock', 'ordem' => 7],
         ];
 
         foreach ($pages as $page) {
