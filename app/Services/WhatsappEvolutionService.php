@@ -60,11 +60,29 @@ class WhatsappEvolutionService
             ];
         }
 
-        $normalized = $this->numeroReal($config, $instance, $normalized);
+        $real = $this->numeroReal($config, $instance, $normalized);
+        $resultado = $this->postText($config, $instance, $real, $message);
 
+        // Evolution recusou (ou a consulta do número real falhou): tenta a outra grafia do celular (com/sem o 9).
+        if (! $resultado['ok']) {
+            foreach (array_diff($this->variantesNono($real), [$real]) as $alternativo) {
+                $retentativa = $this->postText($config, $instance, $alternativo, $message);
+                if ($retentativa['ok']) {
+                    \Illuminate\Support\Facades\Cache::put("whatsapp_numero_real:{$instance}:{$normalized}", $alternativo, now()->addDay());
+
+                    return $retentativa;
+                }
+            }
+        }
+
+        return $resultado;
+    }
+
+    private function postText(NotificationChannelConfig $config, string $instance, string $number, string $message): array
+    {
         try {
             $response = $this->request($config)->post("/message/sendText/{$instance}", [
-                'number' => $normalized,
+                'number' => $number,
                 'text' => $message,
                 'textMessage' => ['text' => $message],
             ]);
@@ -87,6 +105,24 @@ class WhatsappEvolutionService
             'error' => $this->responseMessage($response),
             'response' => $response->json(),
         ];
+    }
+
+    /**
+     * Grafias do mesmo celular brasileiro (55 + DDD + [9] + 8 dígitos): com e sem o nono dígito.
+     * Outros números (fixo, estrangeiro) voltam como vieram.
+     *
+     * @return list<string>
+     */
+    private function variantesNono(string $numero): array
+    {
+        if (preg_match('/^55(\d{2})9(\d{8})$/', $numero, $m)) {
+            return [$numero, "55{$m[1]}{$m[2]}"];
+        }
+        if (preg_match('/^55(\d{2})([6-9]\d{7})$/', $numero, $m)) {
+            return [$numero, "55{$m[1]}9{$m[2]}"];
+        }
+
+        return [$numero];
     }
 
     private function request(NotificationChannelConfig $config)
@@ -119,13 +155,15 @@ class WhatsappEvolutionService
         }
 
         try {
-            $resposta = $this->request($config)->timeout(10)->post("/chat/whatsappNumbers/{$instance}", ['numbers' => [$numero]]);
-            $item = collect($resposta->successful() ? (array) $resposta->json() : [])->first();
-            $jid = (string) data_get($item, 'jid', '');
-            if (data_get($item, 'exists') === true && preg_match('/^(\d{10,15})@s\.whatsapp\.net$/', $jid, $m)) {
-                \Illuminate\Support\Facades\Cache::put($chave, $m[1], now()->addDay());
+            // Pergunta as duas grafias (com/sem o 9) e usa a que o WhatsApp confirma.
+            $resposta = $this->request($config)->timeout(10)->post("/chat/whatsappNumbers/{$instance}", ['numbers' => $this->variantesNono($numero)]);
+            foreach (collect($resposta->successful() ? (array) $resposta->json() : []) as $item) {
+                $jid = (string) data_get($item, 'jid', '');
+                if (data_get($item, 'exists') === true && preg_match('/^(\d{10,15})@s\.whatsapp\.net$/', $jid, $m)) {
+                    \Illuminate\Support\Facades\Cache::put($chave, $m[1], now()->addDay());
 
-                return $m[1];
+                    return $m[1];
+                }
             }
         } catch (\Throwable) {
             // Sem resposta da consulta: segue com o número informado.
