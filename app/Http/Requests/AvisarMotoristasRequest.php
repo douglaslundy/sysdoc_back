@@ -16,6 +16,8 @@ class AvisarMotoristasRequest extends FormRequest
     {
         return [
             'data' => ['nullable', 'date_format:Y-m-d', 'in:'.now()->addDay()->toDateString()],
+            'previa' => ['nullable', 'boolean'],
+            'driver_id' => ['nullable', 'integer'],
         ];
     }
 

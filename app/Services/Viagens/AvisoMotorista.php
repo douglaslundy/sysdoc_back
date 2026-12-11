@@ -165,6 +165,7 @@ class AvisoMotorista
     {
         $r = $viagem->route;
 
-        return $r ? $this->maiusculo("{$r->origin}/{$r->origin_state} -> {$r->destination}/{$r->destination_state}") : 'ROTA NÃO INFORMADA';
+        // Só o destino: a origem é sempre o próprio município.
+        return $r ? $this->maiusculo("{$r->destination}/{$r->destination_state}") : 'ROTA NÃO INFORMADA';
     }
 }

@@ -21,6 +21,8 @@ class TripController extends Controller
      * Botão "Avisar motoristas": cada motorista com viagem AMANHÃ (na secretaria de quem clicou) recebe
      * uma mensagem de WhatsApp com todas as suas viagens do dia: hora, rota, veículo e pessoas.
      * Amanhã porque a lista do dia seguinte é fechada à tarde e o aviso sai logo depois.
+     * A tela envia um motorista por chamada (`driver_id`), com pausa entre eles, para o WhatsApp não
+     * bloquear a rajada; `previa` só lista quem falta receber.
      */
     public function avisarMotoristas(AvisarMotoristasRequest $request, AvisoMotorista $aviso): JsonResponse
     {
@@ -28,11 +30,14 @@ class TripController extends Controller
         $viagens = AvisoMotorista::comContagens(Trip::with(['driver', 'vehicle', 'route']))
             ->whereDate('departure_date', $amanha->toDateString())
             ->whereNotNull('driver_id')
+            ->when($request->filled('driver_id'), fn ($q) => $q->where('driver_id', $request->integer('driver_id')))
             ->orderBy('departure_time')
             ->get();
 
+        $previa = $request->boolean('previa');
+        $pendentes = [];
         $avisados = 0;
-        $jaAvisados = 0;
+        $nomesJaAvisados = [];
         $semTelefone = [];
         foreach ($viagens->groupBy('driver_id') as $doMotorista) {
             $motorista = $doMotorista->first()->driver;
@@ -41,19 +46,23 @@ class TripController extends Controller
             }
             // Já recebeu todas: não reenvia (confunde). Com alguma nova, recebe a lista completa do dia.
             if ($doMotorista->every(fn (Trip $v) => $v->motoristaAvisado())) {
-                $jaAvisados++;
+                $nomesJaAvisados[] = $motorista->name;
                 continue;
             }
             if (! $motorista->whatsappPhoneNumber()) {
                 $semTelefone[] = $motorista->name;
                 continue;
             }
+            if ($previa) {
+                $pendentes[] = ['driver_id' => $motorista->id, 'nome' => $motorista->name, 'viagens' => $doMotorista->count()];
+                continue;
+            }
             $avisados += $aviso->enviarListaDoDia($motorista, $doMotorista, $amanha) ? 1 : 0;
         }
 
         return response()->json([
-            'avisados' => $avisados, 'ja_avisados' => $jaAvisados, 'viagens' => $viagens->count(),
-            'sem_telefone' => $semTelefone, 'data' => $amanha->toDateString(),
+            'avisados' => $avisados, 'ja_avisados' => count($nomesJaAvisados), 'nomes_ja_avisados' => $nomesJaAvisados, 'viagens' => $viagens->count(),
+            'sem_telefone' => $semTelefone, 'data' => $amanha->toDateString(), 'pendentes' => $pendentes,
         ]);
     }
 
