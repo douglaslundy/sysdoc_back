@@ -146,6 +146,13 @@ class CidadaoAcsController extends MonitorApsBaseController
             $nomeParts[] = "'Nome não disponível'";
             $nomeExpr = count($nomeParts) > 1 ? 'COALESCE(' . implode(', ', $nomeParts) . ')' : $nomeParts[0];
             $cpfExpr  = $cpfCol ? "fci.{$cpfCol}" : 'NULL::text';
+            // Nome da mãe: só colunas já unidas na consulta (sem JOIN novo); valores hasheados viram NULL.
+            $maeParts = [];
+            $cidMaeCol = $cidadaoJoin ? $this->firstExistingColumn('tb_cidadao', ['no_mae', 'no_mae_cidadao']) : null;
+            $pecMaeCol = $pecJoin ? $this->firstExistingColumn('tb_fat_cidadao_pec', ['no_mae', 'no_mae_cidadao']) : null;
+            if ($cidMaeCol) $maeParts[] = "NULLIF(CASE WHEN cid.{$cidMaeCol} ~ '^[0-9a-f]{64}$' THEN NULL ELSE cid.{$cidMaeCol} END, '')";
+            if ($pecMaeCol) $maeParts[] = "NULLIF(CASE WHEN pec.{$pecMaeCol} ~ '^[0-9a-f]{64}$' THEN NULL ELSE pec.{$pecMaeCol} END, '')";
+            $maeExpr = count($maeParts) > 1 ? 'COALESCE(' . implode(', ', $maeParts) . ')' : ($maeParts[0] ?? 'NULL::text');
             // fci.nu_cns armazena '0' como sentinela quando CNS não foi digitado.
             // pec.nu_cns tem o CNS real. Priorizamos pec e filtramos '0' com NULLIF.
             $cnsParts = [];
@@ -382,6 +389,7 @@ class CidadaoAcsController extends MonitorApsBaseController
                 SELECT
                     base.co_fat_cidadao_pec,
                     base.nome,
+                    base.nome_mae,
                     base.cpf,
                     base.cns,
                     base.data_nascimento,
@@ -405,6 +413,7 @@ class CidadaoAcsController extends MonitorApsBaseController
                     SELECT
                         fci.co_fat_cidadao_pec,
                         {$nomeExpr}      AS nome,
+                        {$maeExpr}       AS nome_mae,
                         {$cpfExpr}       AS cpf,
                         {$cnsExpr}       AS cns,
                         {$dtNascExpr}    AS data_nascimento,
