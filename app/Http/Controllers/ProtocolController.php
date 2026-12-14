@@ -285,7 +285,7 @@ class ProtocolController extends Controller
         }
 
         $config = ProtocolConfig::current();
-        $linkedOrigin = $this->linkedOriginUnit($user, $secretariaId);
+        $linkedOrigin = $this->linkedOriginUnit($user, $secretariaId) ?? $this->secretariaOriginUnit($secretariaId);
         $destinationUser = ! empty($validated['destino_user_id'])
             ? User::query()->where('active', true)->find($validated['destino_user_id'])
             : null;
@@ -745,7 +745,9 @@ class ProtocolController extends Controller
 
     public function creationContext(Request $request): JsonResponse
     {
-        $origin = $this->linkedOriginUnit($request->user());
+        $active = app(ActiveSecretaria::class);
+        $origin = $this->linkedOriginUnit($request->user(), $active->isAll() ? null : $active->id())
+            ?? $this->secretariaOriginUnit($active->isAll() ? null : $active->id());
 
         return response()->json([
             'requester' => [
@@ -931,6 +933,18 @@ class ProtocolController extends Controller
         }
 
         return $links->first()?->unit;
+    }
+
+    /** Sem vínculo de unidade (ex.: prestador), a origem é a unidade-secretaria da secretaria ativa, se for única. */
+    private function secretariaOriginUnit(?int $secretariaId): ?ProtocolOrganizationalUnit
+    {
+        if (! $secretariaId) {
+            return null;
+        }
+        $units = ProtocolOrganizationalUnit::withoutSecretaria()
+            ->where('secretaria_id', $secretariaId)->where('tipo', 'secretaria')->where('ativo', true)->limit(2)->get();
+
+        return $units->count() === 1 ? $units->first() : null;
     }
 
     /** @return array<int, int> id da unidade e de todas as unidades acima dela. */
